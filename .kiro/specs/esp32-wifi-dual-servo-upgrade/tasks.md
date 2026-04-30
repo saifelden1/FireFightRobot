@@ -122,8 +122,8 @@ This implementation plan migrates the fire-fighting robot from Arduino Uno + Blu
     - Verify both servos move to center position
     - _Requirements: 1.6, 1.7, 4.7, 4.8, 15.4, 15.5_
 
-- [ ] 9. Implement manual mode command handler
-  - [ ] 9.1 Write handleManualMode() function
+- [x] 9. Implement manual mode command handler
+  - [x] 9.1 Write handleManualMode() function
     - Call receiveUDPCommand() to get command character
     - If command is '\0', return immediately (no command)
     - Use switch statement to handle commands:
@@ -142,26 +142,26 @@ This implementation plan migrates the fire-fighting robot from Arduino Uno + Blu
       - default → ignore (invalid command)
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.7, 6.1, 4.3, 4.4, 4.5, 4.6, 7.3, 7.4, 7.5_
 
-  - [ ] 9.2 Integrate handleManualMode() into main loop
+  - [x] 9.2 Integrate handleManualMode() into main loop
     - In loop(), check if manualMode == true
     - If true, call handleManualMode()
     - _Requirements: 7.5, 7.7_
 
-- [ ] 10. Checkpoint - Test manual mode functionality
+- [x] 10. Checkpoint - Test manual mode functionality
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Implement flame sensor reading functions
-  - [ ] 11.1 Write flame sensor data structures
+- [x] 11. Implement flame sensor reading functions
+  - [x] 11.1 Write flame sensor data structures
     - Define FlameReadings struct with int left, center, right fields
     - Define FireDirection enum (NO_FIRE, FIRE_LEFT, FIRE_CENTER, FIRE_RIGHT)
     - _Requirements: 8.1_
 
-  - [ ] 11.2 Write readFlameSensors() function
+  - [x] 11.2 Write readFlameSensors() function
     - Read analogRead() from FLAME_LEFT_PIN, FLAME_CENTER_PIN, FLAME_RIGHT_PIN
     - Return FlameReadings struct with all three values
     - _Requirements: 1.4, 8.1_
 
-  - [ ] 11.3 Write analyzeFireDirection() function
+  - [x] 11.3 Write analyzeFireDirection() function
     - Accept FlameReadings parameter
     - Check if any sensor < FIRE_DETECTION_THRESHOLD
     - If no sensor below threshold, return NO_FIRE
@@ -171,12 +171,12 @@ This implementation plan migrates the fire-fighting robot from Arduino Uno + Blu
     - Return FIRE_CENTER if center is lowest
     - _Requirements: 8.2, 8.3, 8.4, 8.5, 8.6_
 
-  - [ ] 11.4 Initialize flame sensor pins in setup()
+  - [x] 11.4 Initialize flame sensor pins in setup()
     - Set all flame sensor pins as INPUT (note: ADC pins are input-only on ESP32)
     - _Requirements: 1.4, 15.1_
 
-- [ ] 12. Implement autonomous fire approach logic
-  - [ ] 12.1 Write autonomous navigation function
+- [x] 12. Implement autonomous fire approach logic
+  - [x] 12.1 Write autonomous navigation function
     - Accept FireDirection parameter
     - If FIRE_CENTER:
       - Read center sensor continuously
@@ -195,15 +195,15 @@ This implementation plan migrates the fire-fighting robot from Arduino Uno + Blu
       - Call stopMotors()
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
 
-- [ ] 13. Implement autonomous fire suppression logic
-  - [ ] 13.1 Write servo sweep pattern function
+- [x] 13. Implement autonomous fire suppression logic
+  - [x] 13.1 Write servo sweep pattern function
     - Call panLeft(), delay SWEEP_DELAY_MS (1000ms)
     - Call panCenter(), delay SWEEP_DELAY_MS
     - Call panRight(), delay SWEEP_DELAY_MS
     - Call panCenter(), delay SWEEP_DELAY_MS
     - _Requirements: 10.3_
 
-  - [ ] 13.2 Write fire suppression function
+  - [x] 13.2 Write fire suppression function
     - Accept FlameReadings parameter
     - If center sensor < FIRE_APPROACH_THRESHOLD:
       - Call pumpOn()
@@ -216,8 +216,8 @@ This implementation plan migrates the fire-fighting robot from Arduino Uno + Blu
       - Return false (not close enough)
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
 
-- [ ] 14. Implement autonomous mode state machine
-  - [ ] 14.1 Write handleAutonomousMode() function
+- [x] 14. Implement autonomous mode state machine
+  - [x] 14.1 Write handleAutonomousMode() function
     - Call readFlameSensors() to get current readings
     - Call analyzeFireDirection() to determine fire location
     - If fire detected (not NO_FIRE):
@@ -229,33 +229,33 @@ This implementation plan migrates the fire-fighting robot from Arduino Uno + Blu
       - Ensure pump is off
     - _Requirements: 7.6, 8.1, 8.2, 9.1, 9.2, 9.3, 9.4, 9.5, 10.1, 10.2, 10.3, 10.4, 10.5_
 
-  - [ ] 14.2 Integrate handleAutonomousMode() into main loop
+  - [x] 14.2 Integrate handleAutonomousMode() into main loop
     - In loop(), check if manualMode == false
     - If false, call handleAutonomousMode()
     - _Requirements: 7.6_
 
-- [ ] 15. Implement mode switching logic
-  - [ ] 15.1 Write setManualMode() function
+- [x] 15. Implement mode switching logic
+  - [x] 15.1 Write setManualMode() function
     - Set manualMode = true
     - Call stopMotors() to halt any autonomous movement
     - Call pumpOff() to ensure pump is off
     - Log mode change to Serial
     - _Requirements: 7.3, 7.5_
 
-  - [ ] 15.2 Write setAutonomousMode() function
+  - [x] 15.2 Write setAutonomousMode() function
     - Set manualMode = false
     - Call stopMotors() to clear any manual movement
     - Log mode change to Serial
     - _Requirements: 7.4, 7.6_
 
-  - [ ] 15.3 Update command handler to use mode switching functions
+  - [x] 15.3 Update command handler to use mode switching functions
     - In handleManualMode(), replace direct manualMode assignment with function calls
     - 'M' command → call setManualMode()
     - 'A' command → call setAutonomousMode()
     - _Requirements: 7.3, 7.4_
 
-- [ ] 16. Complete setup() function initialization sequence
-  - [ ] 16.1 Implement complete setup() function
+- [x] 16. Complete setup() function initialization sequence
+  - [x] 16.1 Implement complete setup() function
     - Initialize Serial communication (9600 baud)
     - Call setupWiFiAP()
     - Call setupUDPServer()
@@ -267,16 +267,16 @@ This implementation plan migrates the fire-fighting robot from Arduino Uno + Blu
     - Log "FireFighter Robot Initialized" to Serial
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 7.2_
 
-- [ ] 17. Complete loop() function with mode dispatcher
-  - [ ] 17.1 Implement main loop() function
+- [x] 17. Complete loop() function with mode dispatcher
+  - [x] 17.1 Implement main loop() function
     - Check manualMode boolean
     - If manualMode == true, call handleManualMode()
     - If manualMode == false, call handleAutonomousMode()
     - No delay (non-blocking loop)
     - _Requirements: 7.5, 7.6, 7.7_
 
-- [ ] 18. Remove legacy Arduino Uno code
-  - [ ] 18.1 Clean up obsolete code from main.cpp
+- [x] 18. Remove legacy Arduino Uno code
+  - [x] 18.1 Clean up obsolete code from main.cpp
     - Remove `#include <SoftwareSerial.h>`
     - Remove SoftwareSerial object declaration
     - Remove MODE_SWITCH_PIN definition and digitalRead logic
@@ -287,7 +287,7 @@ This implementation plan migrates the fire-fighting robot from Arduino Uno + Blu
     - Remove old handleAutomaticFireMode() function
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 13.6_
 
-- [ ] 19. Final checkpoint - Integration testing and calibration
+- [x] 19. Final checkpoint - Integration testing and calibration
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

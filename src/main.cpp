@@ -87,59 +87,58 @@ bool pumpState = false;      // false = pump off, true = pump on
 
 // =========================================================
 
+// ================= FLAME SENSOR DATA STRUCTURES =================
+
+// Structure to hold flame sensor readings
+struct FlameReadings 
+{
+  int left;
+  int center;
+  int right;
+};
+
+// Enum for fire direction determination
+enum FireDirection 
+{
+  NO_FIRE,
+  FIRE_LEFT,
+  FIRE_CENTER,
+  FIRE_RIGHT
+};
+
+// =========================================================
+
 // ================= WIFI ACCESS POINT SETUP =================
 void setupWiFiAP() 
 {
-  Serial.println("Initializing WiFi Access Point...");
-  
-  // Set WiFi mode once before retry loop
+  Serial.println("Starting WiFi Access Point...");
   WiFi.mode(WIFI_AP);
   
-  int retries = 0;
-  const int maxRetries = 3;
-  
-  while (retries < maxRetries) 
+  for (int attempt = 1; attempt <= 3; attempt++) 
   {
-    // Start WiFi in Access Point mode
-    bool apStarted = WiFi.softAP(WIFI_SSID, WIFI_PASSWORD);
+    WiFi.softAP(WIFI_SSID, WIFI_PASSWORD);
+    WiFi.softAPConfig(IPAddress(192,168,4,1), IPAddress(192,168,4,1), IPAddress(255,255,255,0));
+    delay(500);
     
-    if (apStarted) 
+    if (WiFi.softAPIP() == IPAddress(192,168,4,1)) 
     {
-      // Configure static IP address
-      IPAddress local_IP(192, 168, 4, 1);
-      IPAddress gateway(192, 168, 4, 1);
-      IPAddress subnet(255, 255, 255, 0);
-      
-      if (WiFi.softAPConfig(local_IP, gateway, subnet)) 
-      {
-        IPAddress IP = WiFi.softAPIP();
-        
-        if (IP == local_IP) 
-        {
-          Serial.println("WiFi AP started successfully!");
-          Serial.print("SSID: ");
-          Serial.println(WIFI_SSID);
-          Serial.print("IP Address: ");
-          Serial.println(IP);
-          return;  // Success!
-        }
-      }
+      Serial.println("WiFi AP started!");
+      Serial.print("SSID: ");
+      Serial.println(WIFI_SSID);
+      Serial.print("IP: ");
+      Serial.println(WiFi.softAPIP());
+      return;
     }
     
-    // Retry logic
-    retries++;
-    Serial.print("WiFi AP start failed. Retry ");
-    Serial.print(retries);
-    Serial.print("/");
-    Serial.println(maxRetries);
+    Serial.print("Attempt ");
+    Serial.print(attempt);
+    Serial.println(" failed, retrying...");
     delay(1000);
   }
   
-  // All retries failed - restart the device
-  Serial.println("FATAL ERROR: WiFi AP failed to start after all retries!");
-  Serial.println("Restarting device in 3 seconds...");
+  Serial.println("FATAL: WiFi failed! Restarting...");
   delay(3000);
-  ESP.restart();  // Automatic software reset instead of infinite loop
+  ESP.restart();
 }
 
 // =========================================================
@@ -354,238 +353,309 @@ void tiltUp()
 
 // =========================================================
 
-void firefightingSequence(bool state , bool fireDetected_here)
+// ================= FLAME SENSOR READING FUNCTIONS =================
+
+// Read all three flame sensors and return readings
+FlameReadings readFlameSensors() 
 {
-    char c = '\0';
-    if(state) // manual start fight
-    {
-        pumpOn();
-        while (true) 
-        {
-              // if (BTSerial.available()) 
-              // {
-              //   c = BTSerial.read();
-              //   if (c == CMD_STOP_FIGHT) 
-              //   {
-              //     c = 'Y' ;
-              //     pumpOff();
-              //     return;
-              //   }
-              // }
-            if (BTSerial.available()) 
-              {
-                char c = BTSerial.read();
-
-                    switch (c) 
-                    {
-                      case CMD_SERVO_ANGLE0:
-                        setServo(25);
-                        break;
-
-                      case CMD_SERVO_ANGLE1:
-                        setServo(40);
-                        break;
-
-                      case CMD_SERVO_ANGLE2:
-                        setServo(50);
-                        break;
-
-                      case CMD_SERVO_ANGLE3:
-                        setServo(60);
-                        break;
-
-                      case CMD_SERVO_ANGLE4:
-                        setServo(80);
-                        break;
-
-                      case CMD_SERVO_ANGLE5:
-                        setServo(85);
-                        break;
-
-                      case CMD_SERVO_ANGLE6:
-                        setServo(95);
-                        break;
-
-                      case CMD_SERVO_ANGLE7:
-                        setServo(100);
-                        break;
-
-                      case CMD_SERVO_ANGLE8:
-                        setServo(120);
-                        break;
-
-                      case CMD_SERVO_ANGLE9:
-                        setServo(130);
-                        break;
-
-                      case CMD_SERVO_STOP:
-                        setServo(90);
-                        pumpOff();
-                        return ;
-                        break;
-                      // default:
-                      //   setServo(90);
-                      //   pumpOff();
-                      //   return ;
-                    }
-                  }  
-          }
-        }   
-    
-    else //auto mode fight
-    {
-        pumpOn();
-        if(fireDetected_here)
-        {
-          setServoLeft();
-          delay(1000);
-          setServoCenter();
-          delay(1000);
-          setServoRight();
-          delay(1000);
-          setServoCenter();
-          delay(1000);
-        }
-        else 
-        {
-          pumpOff();
-        }
-    }
+  FlameReadings readings;
+  
+  readings.left = analogRead(FLAME_LEFT_PIN);
+  readings.center = analogRead(FLAME_CENTER_PIN);
+  readings.right = analogRead(FLAME_RIGHT_PIN);
+  
+  return readings;
 }
 
-
-// =========================================================
-// MANUAL MODE HANDLER (BLUETOOTH)
-void handleManualBluetooth() 
+// Analyze flame sensor readings to determine fire direction
+FireDirection analyzeFireDirection(FlameReadings readings) 
 {
-  if (BTSerial.available()) 
+  // Check if any sensor detects fire (below threshold)
+  if (readings.left >= FIRE_DETECTION_THRESHOLD && 
+      readings.center >= FIRE_DETECTION_THRESHOLD && 
+      readings.right >= FIRE_DETECTION_THRESHOLD) 
   {
-    char c = BTSerial.read();
-
-    switch (c) 
-    {
-      case CMD_FORWARD:
-        moveForward();
-        break;
-
-      case CMD_BACKWARD:
-        moveBackward();
-        break;
-
-      case CMD_LEFT:
-        turnLeft();
-        break;
-
-      case CMD_RIGHT:
-        turnRight();
-        break;
-
-      case CMD_STOP:
-        stopMotors();
-        break;
-
-      case CMD_START_FIGHT:
-        firefightingSequence(true, false);
-        c = 'Y';
-        break;
-      default:
-        // Unknown command: do nothing
-        break;
-    }
+    // No fire detected
+    return NO_FIRE;
   }
+  
+  // Find the sensor with the lowest reading (strongest fire signal)
+  int lowestReading = readings.left;
+  FireDirection direction = FIRE_LEFT;
+  
+  if (readings.center < lowestReading) 
+  {
+    lowestReading = readings.center;
+    direction = FIRE_CENTER;
+  }
+  
+  if (readings.right < lowestReading) 
+  {
+    lowestReading = readings.right;
+    direction = FIRE_RIGHT;
+  }
+  
+  return direction;
 }
 
 // =========================================================
-// AUTOMATIC MODE HANDLER (FIRE FIGHTING)
-void handleAutomaticFireMode() 
+
+// ================= AUTONOMOUS NAVIGATION FUNCTION =================
+
+// Navigate toward detected fire based on direction
+void navigateTowardFire(FireDirection direction) 
 {
-  bool leftFire = false , centerFire  = false, rightFire = false;
-  int leftVal   = analogRead(FLAME_LEFT_PIN);
-  int centerVal = analogRead(FLAME_CENTER_PIN);
-  int rightVal  = analogRead(FLAME_RIGHT_PIN);
-      Serial.print("left: ");
-      Serial.println(leftVal);
-      Serial.println("");  
-      Serial.print("center: ");
-      Serial.println(centerVal);
-      Serial.println("");  
-      Serial.print("right: ");
-      Serial.println(rightVal);
-      Serial.println("");  
-      delay(1000);
-     // return;
-if(leftVal < threshold || centerVal < threshold|| rightVal < threshold)
-{
-
-
-  if(leftVal < centerVal && leftVal < rightVal)
+  switch (direction) 
   {
-    // left sensor sees more fire
-    leftFire = true ; // simulate digital HIGH
-    centerFire = false;
-    rightFire = false;
-  }
-  else if (rightVal < centerVal && rightVal < leftVal)
-  {
-    // right sensor sees more fire
-    rightFire = true ; // simulate digital HIGH
-    centerFire = false;
-    leftFire = false;
-  }
-  else if (centerVal <= leftVal && centerVal <= rightVal)
-  {
-    // center sensor sees more fire
-    centerFire = true ; // simulate digital HIGH
-    leftFire = false;
-    rightFire = false;
-  }
-  if ( leftFire || centerFire || rightFire ) 
-  {
-    fireDetected = true;
-      Serial.println("fireDetected");
-
-    if (centerFire) 
-    {
-      while(analogRead(FLAME_CENTER_PIN) < threshold && analogRead(FLAME_CENTER_PIN) > sensorMaxValueToFight) // move until fire near
+    case FIRE_CENTER:
+      // Move forward while fire is detected but not too close
+      while (true) 
       {
+        int centerReading = analogRead(FLAME_CENTER_PIN);
+        
+        // If fire is no longer detected (reading above threshold), stop
+        if (centerReading >= FIRE_DETECTION_THRESHOLD) 
+        {
+          stopMotors();
+          break;
+        }
+        
+        // If fire is very close (below approach threshold), stop
+        if (centerReading <= FIRE_APPROACH_THRESHOLD) 
+        {
+          stopMotors();
+          break;
+        }
+        
+        // Fire is in detection range, keep moving forward
         moveForward();
       }
-      stopMotors();
-      while(analogRead(FLAME_CENTER_PIN) < threshold )
-      {
-        firefightingSequence(false, fireDetected);
-      }
-      fireDetected = false;
-      firefightingSequence(false, fireDetected);
-    } 
-    else if (leftFire) 
-    {
+      break;
+      
+    case FIRE_LEFT:
+      // Turn left for configured duration
       turnLeft();
-      delay(500); // turn a bit to left
-    } 
-    else if (rightFire) 
-    {
+      delay(TURN_DURATION_MS);
+      stopMotors();
+      break;
+      
+    case FIRE_RIGHT:
+      // Turn right for configured duration
       turnRight();
-      delay(500); // turn a bit to right
-    }
-    stopMotors();
-  } 
+      delay(TURN_DURATION_MS);
+      stopMotors();
+      break;
+      
+    case NO_FIRE:
+      // No fire detected, stop motors
+      stopMotors();
+      break;
+      
+    default:
+      // Unknown direction, stop for safety
+      stopMotors();
+      break;
+  }
 }
-  // else 
-  // {
-  //   // No flame detected right now
-  //   pumpOff();
 
-  //   if (fireDetected) {
-  //     // Flame was there before, now gone -> stop at that place
-  //     stopMotors();
-  //     fireDetected = false;
-  //   } else {
-  //     // Search pattern when no fire yet: slow move forward
-  //     moveForward();
-  //   }
-  // }
+// =========================================================
+
+// ================= AUTONOMOUS FIRE SUPPRESSION FUNCTIONS =================
+
+// Execute servo sweep pattern for water spray coverage
+void servoSweepPattern() 
+{
+  // Move to left position and wait
+  panLeft();
+  delay(SWEEP_DELAY_MS);
+  
+  // Move to center position and wait
+  panCenter();
+  delay(SWEEP_DELAY_MS);
+  
+  // Move to right position and wait
+  panRight();
+  delay(SWEEP_DELAY_MS);
+  
+  // Return to center position and wait
+  panCenter();
+  delay(SWEEP_DELAY_MS);
 }
+
+// Attempt to suppress fire when robot is close enough
+// Returns true if fire was suppressed, false if not close enough
+bool suppressFire(FlameReadings readings) 
+{
+  // Check if robot is close enough to fire (center sensor below approach threshold)
+  if (readings.center < FIRE_APPROACH_THRESHOLD) 
+  {
+    // Close enough - activate pump and begin suppression
+    pumpOn();
+    
+    // Continue spraying while fire is still detected
+    while (true) 
+    {
+      // Read current center sensor value
+      int centerReading = analogRead(FLAME_CENTER_PIN);
+      
+      // If fire is extinguished (reading above detection threshold), stop
+      if (centerReading >= FIRE_DETECTION_THRESHOLD) 
+      {
+        break;
+      }
+      
+      // Fire still detected - execute sweep pattern to cover area
+      servoSweepPattern();
+    }
+    
+    // Fire suppressed - turn off pump
+    pumpOff();
+    return true;  // Fire was suppressed
+  } 
+  else 
+  {
+    // Not close enough to fire
+    return false;
+  }
+}
+
+// =========================================================
+
+// ================= MODE SWITCHING FUNCTIONS =================
+
+// Switch to manual mode - stops autonomous actions and enables manual control
+void setManualMode() 
+{
+  manualMode = true;
+  stopMotors();  // Halt any autonomous movement
+  pumpOff();     // Ensure pump is off for safety
+  Serial.println("Mode: MANUAL");
+}
+
+// Switch to autonomous mode - stops manual actions and enables fire-fighting
+void setAutonomousMode() 
+{
+  manualMode = false;
+  stopMotors();  // Clear any manual movement
+  Serial.println("Mode: AUTONOMOUS");
+}
+
+// =========================================================
+
+// ================= MANUAL MODE HANDLER =================
+
+void handleManualMode() 
+{
+  // Get command from UDP server (non-blocking)
+  char command = receiveUDPCommand();
+  
+  // If no command received, return immediately
+  if (command == '\0') 
+  {
+    return;
+  }
+  
+  // Process the command
+  switch (command) 
+  {
+    // Movement commands
+    case CMD_FORWARD:
+      moveForward();
+      break;
+      
+    case CMD_BACKWARD:
+      moveBackward();
+      break;
+      
+    case CMD_LEFT:
+      turnLeft();
+      break;
+      
+    case CMD_RIGHT:
+      turnRight();
+      break;
+      
+    case CMD_STOP:
+      stopMotors();
+      break;
+    
+    // Pump control
+    case CMD_PUMP_TOGGLE:
+      togglePump();
+      break;
+    
+    // Pan servo commands (horizontal)
+    case CMD_PAN_LEFT:
+      panLeft();
+      break;
+      
+    case CMD_PAN_RIGHT:
+      panRight();
+      break;
+    
+    // Tilt servo commands (vertical)
+    case CMD_TILT_DOWN:
+      tiltDown();
+      break;
+      
+    case CMD_TILT_UP:
+      tiltUp();
+      break;
+    
+    // Mode switching commands
+    case CMD_MODE_MANUAL:
+      setManualMode();
+      break;
+      
+    case CMD_MODE_AUTO:
+      setAutonomousMode();
+      break;
+    
+    default:
+      // Unknown command - ignore it
+      break;
+  }
+}
+
+// =========================================================
+
+// ================= AUTONOMOUS MODE HANDLER =================
+
+// Handle autonomous fire-fighting mode
+void handleAutonomousMode() 
+{
+  // Read current flame sensor values
+  FlameReadings readings = readFlameSensors();
+  
+  // Analyze fire direction based on sensor readings
+  FireDirection fireDirection = analyzeFireDirection(readings);
+  
+  // Check if fire is detected
+  if (fireDirection != NO_FIRE) 
+  {
+    // Fire detected - navigate toward it
+    navigateTowardFire(fireDirection);
+    
+    // If fire is in center, attempt suppression
+    if (fireDirection == FIRE_CENTER) 
+    {
+      // Read sensors again to check if close enough
+      readings = readFlameSensors();
+      suppressFire(readings);
+    }
+  } 
+  else 
+  {
+    // No fire detected - stop motors and ensure pump is off
+    stopMotors();
+    if (pumpState) 
+    {
+      pumpOff();
+    }
+  }
+}
+
+// =========================================================
 
 
 
@@ -632,6 +702,9 @@ void setup()
   // Initialize servos - attach to pins and set to center position
   initializeServos();
   
+  // Set initial mode to manual
+  manualMode = true;
+  
   Serial.println("\nFireFighter Robot Initialized");
   Serial.println("Waiting for UDP commands on port 8888...\n");
 }
@@ -640,17 +713,13 @@ void setup()
 // MAIN LOOP
 void loop() 
 {
-  int switchState = digitalRead(MODE_SWITCH_PIN);
-
-  // HIGH = manual, LOW = auto (invert if your switch wiring is opposite)
-  manualMode = (switchState == HIGH);
-
+  // Check current mode and call appropriate handler
   if (manualMode) 
   {
-    handleManualBluetooth();
+    handleManualMode();
   } 
   else 
   {
-    handleAutomaticFireMode();
+    handleAutonomousMode();
   }
 }
